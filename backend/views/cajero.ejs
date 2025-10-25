@@ -1,0 +1,359 @@
+<%- include('layout', { title: 'Caja - NovaSalud', user }) %>
+
+<div class="cajero-page">
+  <div class="cajero-container animate-fade">
+    <header class="cajero-header">
+      <h1 class="title-gradient">💰 Panel de Ventas</h1>
+      <p>Bienvenido, <strong><%= user ? user.username : 'cajero' %></strong> 👋</p>
+    </header>
+
+    <section class="ventas-section">
+      <h2 class="section-title">🧾 Registrar Venta</h2>
+
+      <form id="ventaForm" class="venta-form">
+        <div id="productosContainer" class="productos-container">
+          <div class="producto-item fade-in">
+            <div class="producto-top">
+              <select class="sku" required>
+                <% if (products && products.length > 0) { %>
+                  <% products.forEach(p => { %>
+                    <option value="<%= p.sku %>" data-precio="<%= p.price %>" data-stock="<%= p.stock %>">
+                      <%= p.name %> — S/ <%= p.price %> — Stock: <%= p.stock %>
+                    </option>
+                  <% }) %>
+                <% } else { %>
+                  <option disabled>No hay productos disponibles</option>
+                <% } %>
+              </select>
+              <input type="number" class="cantidad" min="1" placeholder="Cantidad..." required />
+              <button type="button" class="btn-remove">🗑️</button>
+            </div>
+
+            <div class="producto-subtotal">
+              Subtotal: <span class="subtotal">S/ 0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" id="addProductBtn" class="btn-add">➕ Agregar Producto</button>
+          <select id="metodoPago" required class="metodo-select">
+            <option value="efectivo">💵 Efectivo</option>
+            <option value="tarjeta">💳 Tarjeta</option>
+            <option value="yape">📱 Yape</option>
+          </select>
+        </div>
+
+        <div class="total-box glow">
+          <h3>Total: <span id="totalVenta">S/ 0.00</span></h3>
+        </div>
+
+        <button type="submit" class="btn-venta pulse">💾 Registrar Venta</button>
+      </form>
+
+      <div id="resultado" class="venta-resultado"></div>
+    </section>
+
+    <footer class="cajero-footer">
+      <p>🧬 Sistema de Caja - <strong>NovaSalud</strong> © <%= new Date().getFullYear() %></p>
+      <button id="logoutBtn" class="btn-login">🚪 Cerrar Sesión</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+  (function() {
+    const expiration = localStorage.getItem('token_expiration');
+    if (expiration) {
+      const msLeft = expiration - Date.now();
+      if (msLeft <= 0) {
+        alert('⚠️ Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+        localStorage.clear();
+        window.location.href = '/login';
+      } else {
+        setTimeout(() => {
+          alert('⚠️ Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+          localStorage.clear();
+          window.location.href = '/login';
+        }, msLeft);
+      }
+    }
+  })();
+
+  setInterval(() => {
+    fetch("/verify-session")
+      .then(async res => {
+        if (res.status === 401) {
+          const data = await res.json();
+          alert("⚠️ " + (data.message || "Sesión expirada. Por favor inicia sesión nuevamente."));
+          localStorage.clear();
+          window.location.href = "/login";
+        }
+      })
+      .catch(() => {});
+  }, 2 * 60 * 1000); 
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    if (confirm("¿Deseas cerrar sesión?")) {
+      try {
+        await fetch("/logout", { method: "GET", credentials: "include" });
+      } catch (err) {
+        console.warn("No se pudo limpiar cookies en el backend:", err);
+      }
+      localStorage.clear();
+      window.location.href = "/login";
+    }
+  });
+
+  const container = document.getElementById("productosContainer");
+  const addBtn = document.getElementById("addProductBtn");
+  const totalVenta = document.getElementById("totalVenta");
+  const opcionesHTML = container.querySelector(".sku")?.innerHTML || "";
+
+  addBtn.addEventListener("click", () => {
+    const item = document.createElement("div");
+    item.classList.add("producto-item", "fade-in");
+    item.innerHTML = `
+      <div class="producto-top">
+        <select class="sku" required>${opcionesHTML}</select>
+        <input type="number" class="cantidad" min="1" placeholder="Cantidad..." required />
+        <button type="button" class="btn-remove">🗑️</button>
+      </div>
+      <div class="producto-subtotal">Subtotal: <span class="subtotal">S/ 0.00</span></div>
+    `;
+    container.appendChild(item);
+  });
+
+  container.addEventListener("click", (e) => {
+    if (e.target.classList.contains("btn-remove")) {
+      e.target.closest(".producto-item").remove();
+      actualizarTotal();
+    }
+  });
+
+  container.addEventListener("input", (e) => {
+    if (e.target.classList.contains("cantidad") || e.target.classList.contains("sku")) {
+      actualizarTotal();
+    }
+  });
+
+  function actualizarTotal() {
+    let total = 0;
+    document.querySelectorAll(".producto-item").forEach(item => {
+      const cantidad = parseInt(item.querySelector(".cantidad").value) || 0;
+      const precio = parseFloat(item.querySelector(".sku").selectedOptions[0].dataset.precio) || 0;
+      const subtotal = cantidad * precio;
+      item.querySelector(".subtotal").textContent = "S/ " + subtotal.toFixed(2);
+      total += subtotal;
+    });
+    totalVenta.textContent = "S/ " + total.toFixed(2);
+  }
+
+  const form = document.getElementById("ventaForm");
+  const resultado = document.getElementById("resultado");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const productos = Array.from(document.querySelectorAll(".producto-item")).map(item => ({
+      sku: item.querySelector(".sku").value,
+      cantidad: parseInt(item.querySelector(".cantidad").value)
+    }));
+
+    const metodoPago = document.getElementById("metodoPago").value;
+
+    try {
+      const res = await fetch("/caja/venta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productos, metodoPago }),
+        credentials: "include"
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        resultado.innerHTML = `<p class="success-msg">✅ ${data.message}</p>`;
+
+        if (data.productos && Array.isArray(data.productos)) {
+          data.productos.forEach(vp => {
+            document.querySelectorAll(".sku").forEach(select => {
+              const option = select.querySelector(`option[value="${vp.sku}"]`);
+              if (option) {
+                option.dataset.stock = vp.stockActual || vp.stock || 0;
+                option.dataset.precio = vp.precioUnitario || vp.price || 0;
+
+                const nombreLimpio = option.textContent.split("—")[0].trim();
+                option.textContent = `${nombreLimpio} — S/ ${(vp.precioUnitario || vp.price || 0).toFixed(2)} — Stock: ${vp.stockActual ?? vp.stock ?? 0}`;
+
+                const cantidadInput = select.closest(".producto-item").querySelector(".cantidad");
+                const stockDisponible = vp.stockActual ?? vp.stock ?? 0;
+                if (parseInt(cantidadInput.value) > stockDisponible) cantidadInput.value = stockDisponible;
+              }
+            });
+          });
+        }
+
+        actualizarTotal();
+
+        const pdfBtn = document.createElement("button");
+        pdfBtn.textContent = "📄 Generar PDF de esta venta";
+        pdfBtn.className = "btn-pdf";
+        pdfBtn.addEventListener("click", async () => {
+          try {
+            const pdfRes = await fetch("/venta/" + data._id + "/pdf", { credentials: "include" });
+            const blob = await pdfRes.blob();
+            const url = URL.createObjectURL(blob);
+            window.open(url, "_blank");
+          } catch (err) {
+            alert("❌ No se pudo generar el PDF: " + err.message);
+          }
+        });
+        resultado.appendChild(pdfBtn);
+
+      } else {
+        resultado.innerHTML = `<p class="error-msg">⚠️ ${data.message || data.error}</p>`;
+      }
+    } catch (err) {
+      resultado.innerHTML = '<p class="error-msg">❌ Error al conectar con el servidor.</p>';
+      console.error(err);
+    }
+  });
+</script>
+
+<style>
+  body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg, #d9f2f9, #ffffff);
+  }
+
+  .cajero-container {
+    backdrop-filter: blur(20px);
+    background: rgba(255, 255, 255, 0.9);
+    padding: 50px;
+    border-radius: 30px;
+    box-shadow: 0 12px 50px rgba(0, 0, 0, 0.15);
+    max-width: 980px;
+    margin: 60px auto;
+    animation: floatIn 0.8s ease-out;
+  }
+
+  .title-gradient {
+    font-size: 2.6rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, #43a047, #2e7d32);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-align: center;
+    margin-bottom: 15px;
+  }
+
+  .producto-item {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    padding: 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  }
+
+  .producto-top {
+    display: grid;
+    grid-template-columns: 2fr 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+
+  select, input {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+  }
+
+  select:focus, input:focus {
+    border-color: #43a047;
+    box-shadow: 0 0 12px #a5d6a7;
+  }
+
+  .metodo-select {
+    margin-top: 15px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    background: #f1f8e9;
+  }
+
+  .btn-add, .btn-venta, .btn-pdf, .btn-login {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-top: 18px;
+    background: linear-gradient(90deg, #43a047, #2e7d32);
+    color: white;
+    transition: all 0.3s ease;
+  }
+
+  .btn-add:hover, .btn-venta:hover, .btn-pdf:hover, .btn-login:hover {
+    transform: scale(1.05);
+    background: linear-gradient(90deg, #66bb6a, #388e3c);
+  }
+
+  .btn-remove {
+    background: transparent;
+    border: none;
+    font-size: 1.4rem;
+    color: #ef5350;
+    cursor: pointer;
+  }
+
+  .total-box {
+    text-align: center;
+    margin: 25px 0;
+    font-size: 1.8rem;
+    color: #1b5e20;
+    font-weight: 700;
+  }
+
+  .pulse {
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% {box-shadow: 0 0 0 0 rgba(67,160,71,0.4);}
+    50% {box-shadow: 0 0 0 12px rgba(67,160,71,0);}
+  }
+
+  .success-msg {
+    color: #1b5e20;
+    font-weight: 600;
+    background: rgba(67,160,71,0.1);
+    padding: 10px;
+    border-radius: 12px;
+    display: inline-block;
+  }
+
+  .error-msg {
+    color: #d32f2f;
+    font-weight: 600;
+    background: rgba(255,50,50,0.1);
+    padding: 10px;
+    border-radius: 12px;
+    display: inline-block;
+  }
+
+  .cajero-footer {
+    text-align: center;
+    margin-top: 50px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(0,0,0,0.05);
+    color: #555;
+  }
+</style>

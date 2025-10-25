@@ -1,0 +1,65 @@
+<%- include('layout', { title: 'Administrar Cajeros', user }) %>
+
+<div class="admin-container">
+  <h1>👥 Gestión de Cajeros</h1>
+
+  <section class="nuevo-cajero">
+    <h2>➕ Crear Nuevo Cajero</h2>
+    <form id="formCajero">
+      <input type="text" id="username" placeholder="Nombre de usuario" required />
+      <input type="password" id="password" placeholder="Contraseña" required />
+      <button type="submit">Crear Cajero</button>
+    </form>
+    <div id="resultadoCajero"></div>
+  </section>
+
+  <section class="lista-cajeros">
+    <h2>📋 Cajeros Registrados</h2>
+    <ul>
+      <% cajeros.forEach(c => { %>
+        <li><%= c.username %></li>
+      <% }) %>
+    </ul>
+  </section>
+</div>
+
+<script>
+const form = document.getElementById("formCajero");
+const resultado = document.getElementById("resultadoCajero");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value.trim();
+
+  try {
+    const res = await fetch("/admin/cajeros", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      resultado.innerHTML = `<p style="color:green;">${data.message}</p>`;
+      form.reset();
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      resultado.innerHTML = `<p style="color:red;">⚠️ ${data.message}</p>`;
+    }
+  } catch (err) {
+    resultado.innerHTML = `<p style="color:red;">❌ Error al conectar con el servidor</p>`;
+  }
+});
+</script>
+
+<style>
+.admin-container { max-width:600px; margin:50px auto; padding:30px; background:white; border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,0.1); }
+h1,h2 { text-align:center; color:#2e7d32; }
+form { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+input { padding:12px; border-radius:12px; border:1px solid #ccc; font-size:1rem; }
+button { padding:12px; border:none; border-radius:12px; background:#43a047; color:white; font-weight:600; cursor:pointer; transition:0.3s; }
+button:hover { background:#66bb6a; transform:scale(1.05); }
+ul { list-style:none; padding:0; }
+li { padding:10px 0; border-bottom:1px solid #eee; font-weight:500; }
+</style>

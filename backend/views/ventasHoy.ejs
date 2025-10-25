@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NovaSalud - Ventas de Hoy</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #d9f2f9, #ffffff);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 40px 20px;
+      color: #333;
+    }
+
+    .ventas-container {
+      width: 100%;
+      max-width: 1000px;
+      background: rgba(255,255,255,0.97);
+      border-radius: 25px;
+      padding: 40px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+      animation: fadeInContainer 0.8s ease forwards;
+    }
+
+    @keyframes fadeInContainer {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .ventas-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .ventas-header h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #388e3c;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ventas-header p {
+      font-size: 1rem;
+      color: #555;
+      margin-top: 5px;
+    }
+
+    .btn-volver, .btn-pdf {
+      background: linear-gradient(90deg, #ef5350, #e53935);
+      color: #fff;
+      font-weight: 600;
+      padding: 12px 22px;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-volver:hover, .btn-pdf:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 18px rgba(231,76,60,0.4);
+    }
+
+    .ventas-table-section {
+      overflow-x: auto;
+    }
+
+    .ventas-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 12px;
+      margin-top: 20px;
+      font-size: 0.95rem;
+    }
+
+    .ventas-table thead th {
+      background: linear-gradient(90deg,#43a047,#2e7d32);
+      color: white;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .ventas-table tbody tr {
+      background: #ffffffcc;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      transition: transform 0.25s, box-shadow 0.25s;
+      animation: fadeInRow 0.5s ease forwards;
+    }
+
+    .ventas-table tbody tr:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+
+    .ventas-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .ventas-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ok-text {
+      text-align: center;
+      margin-top: 25px;
+      font-weight: 600;
+      color: #388e3c;
+      font-size: 1.1rem;
+      background: rgba(56,142,60,0.1);
+      padding: 14px;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(56,142,60,0.15);
+    }
+
+    @keyframes fadeInRow {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .ventas-header { flex-direction: column; align-items: flex-start; }
+      .btn-volver, .btn-pdf { width: 100%; justify-content: center; }
+      .ventas-table thead { display: none; }
+      .ventas-table tbody tr { display: block; margin-bottom: 15px; }
+      .ventas-table tbody td {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 10px;
+        border-bottom: 1px solid #ddd;
+      }
+      .ventas-table tbody td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: #555;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ventas-container">
+    <header class="ventas-header">
+      <div>
+        <h1>🧾 Ventas de Hoy</h1>
+        <p><strong><%= fecha %></strong></p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button id="btnVolver" class="btn-volver">⬅️ Volver al Dashboard</button>
+        <button id="btnPDF" class="btn-pdf">📄 Exportar PDF</button>
+      </div>
+    </header>
+
+    <section class="ventas-table-section">
+      <% if (ventasHoy.length > 0) { %>
+        <table class="ventas-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>SKU</th>
+              <th>Cantidad</th>
+              <th>Precio Unitario</th>
+              <th>Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% ventasHoy.forEach(venta => { %>
+              <% venta.productos.forEach(item => { %>
+                <tr>
+                  <td data-label="Producto"><%= item.producto.name %></td>
+                  <td data-label="SKU"><%= item.producto.sku %></td>
+                  <td data-label="Cantidad"><%= item.cantidad %></td>
+                  <td data-label="Precio Unitario">S/. <%= item.precioUnitario.toFixed(2) %></td>
+                  <td data-label="Subtotal">S/. <%= item.subtotal.toFixed(2) %></td>
+                </tr>
+              <% }) %>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %>
+        <p class="ok-text">✅ No se registraron ventas hoy.</p>
+      <% } %>
+    </section>
+  </div>
+
+  <script>
+    document.getElementById("btnVolver").addEventListener("click", () => {
+      window.location.href = "/dashboard";
+    });
+
+    document.getElementById("btnPDF").addEventListener("click", async () => {
+      try {
+        const res = await fetch("/ventas-hoy/pdf", { method: "GET", credentials: "include" });
+        if (!res.ok) throw new Error("No se pudo generar el PDF");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+      } catch (err) {
+        alert("❌ Error al generar PDF: " + err.message);
+      }
+    });
+  </script>
+</body>
+</html>
